@@ -1,8 +1,24 @@
 from datetime import datetime, timedelta, timezone
 
 from custom_components.smartcharge.controller import int32_words, power_window
-from custom_components.smartcharge.forecast import ConsumptionModel, build_slots
-from custom_components.smartcharge.planner import BatteryParams, Mode, Slot, make_plan
+from custom_components.smartcharge.forecast import (
+    ConsumptionModel,
+    build_slots,
+    load_from_components,
+    tail_forecast,
+)
+from zoneinfo import ZoneInfo
+
+from custom_components.smartcharge.planner import (
+    NORMAL_ONLY,
+    BatteryParams,
+    Limits,
+    Mode,
+    Slot,
+    Tail,
+    make_plan,
+    simulate_slot,
+)
 
 T0 = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
 
@@ -77,7 +93,7 @@ def test_build_slots_hourly_prices_and_partial_first_slot():
     now = datetime(2026, 12, 7, 10, 7, tzinfo=timezone.utc)
     prices = [(datetime(2026, 12, 7, h, tzinfo=timezone.utc), 0.2 + h / 100) for h in range(24)]
     pv = [(datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc), 2.0)]  # 30 min at 2 kW
-    model = ConsumptionModel([], now, base_load=0.4)
+    model = ConsumptionModel([], now, timezone.utc, base_load=0.4)
     s = build_slots(now, prices, pv, model)
     assert s[0].start == datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc)
     assert abs(s[0].hours - 8 / 60) < 1e-9
@@ -95,19 +111,21 @@ def test_consumption_model_mixes_weekday_and_recent():
         for h in range(24):
             kwh = 1.0 if day.weekday() == 0 else 0.5
             hist.append((day.replace(hour=h), kwh))
-    m = ConsumptionModel(hist, now)
+    m = ConsumptionModel(hist, now, timezone.utc)
     monday_14 = now.replace(hour=14)
-    # weekday mean 1.0, last 7 days at 14:00: (1x1.0 + 6x0.5)/7
-    assert abs(m.kw(monday_14) - (0.5 * 1.0 + 0.5 * (4.0 / 7))) < 1e-9
+    # weekday median 1.0, last 7 days at 14:00: median(1.0, 6x0.5) = 0.5
+    assert abs(m.kw(monday_14) - (0.5 * 1.0 + 0.5 * 0.5)) < 1e-9
 
 
 def test_register_encoding_matches_the_ha_scripts():
     assert int32_words(-10000) == [65535, 55536]
     assert int32_words(10000) == [0, 10000]
     assert int32_words(-1500) == [65535, 64036]
-    assert power_window(Mode.NORMAL, 2000) == (10000, -10000)
-    assert power_window(Mode.CHARGE, 2000) == (-2000, -2000)
-    assert power_window(Mode.HOLD, 2000) == (0, -10000)
+    # Percent of the nominal power (FIX2): measured 660 W for -2000 at 3.3 kW.
+    assert power_window(Mode.NORMAL, 2.0, 3.3) == (10000, -10000)
+    assert power_window(Mode.CHARGE, 2.0, 3.3) == (-6061, -6061)
+    assert power_window(Mode.CHARGE, 5.0, 3.3) == (-10000, -10000)
+    assert power_window(Mode.HOLD, 2.0, 3.3) == (0, -10000)
 
 
 def spring_slots():
@@ -148,3 +166,124 @@ def test_min_benefit_suppresses_small_gains():
     eager = BatteryParams(capacity=10, wear_cost=0.02, min_benefit=0.0)
     assert Mode.HOLD not in modes(make_plan(slots(prices, load=1.0), soc0=8, p=cautious))
     assert Mode.HOLD in modes(make_plan(slots(prices, load=1.0), soc0=8, p=eager))
+
+
+def test_afternoon_dip_no_hold_when_tomorrow_is_sunny():
+    # Plan ends at midnight (no prices for tomorrow yet). A dip in the afternoon
+    # would tempt a hold, but tomorrow's sun refills the battery anyway.
+    prices = [0.30] * 20 + [0.20] * 16 + [0.30] * 24  # 09:00 .. 24:00
+    s = slots(prices, load=0.5)
+    p = BatteryParams(capacity=12, feed_in_price=0.11, wear_cost=0.2)
+    sunny = Tail(deficit=3.0, refill=20.0)  # 3 kWh overnight, then plenty of sun
+    # Full battery: 7.5 kWh used until midnight, 3 kWh overnight, rest is surplus.
+    plan = make_plan(s, soc0=12, p=p, tail=sunny)
+    assert Mode.HOLD not in modes(plan)
+    # Without knowledge of tomorrow (old behaviour) it holds in the dip.
+    assert Mode.HOLD in modes(make_plan(s, soc0=12, p=p, tail=None))
+
+
+def test_terminal_value_counts_only_needed_energy():
+    from custom_components.smartcharge.planner import terminal_value
+
+    p = BatteryParams(capacity=12, feed_in_price=0.11)
+    term = terminal_value(slots([0.3] * 8), p, Tail(deficit=3.72, refill=10.0))
+    assert abs(term.breakpoint - (3.72 / 0.93 + (12 - 9.3))) < 1e-9
+    assert term.low == 0.11
+
+
+def test_wear_only_on_grid_share():
+    # PV covers the 2 kW charge completely: no grid share, no wear.
+    s = Slot(T0, 0.25, 0.30, pv=3.0 * 0.25, load=0.5 * 0.25)
+    p = BatteryParams(capacity=10, wear_cost=0.2, feed_in_price=0.11)
+    *_, cost = simulate_slot(5, Mode.CHARGE, s, p)
+    export = 3.0 * 0.25 - 0.5 * 0.25 - 2.0 * 0.25
+    assert abs(cost - (-export * 0.11)) < 1e-9
+
+
+def test_limit_max_hold_hours():
+    prices = [0.20] * 16 + [0.50] * 24
+    plan = make_plan(slots(prices, load=1.0), soc0=8, p=PARAMS, limits=Limits(max_hold_hours=1.0))
+    assert modes(plan).count(Mode.HOLD) <= 4
+    assert "max_hold_hours" in plan.limits_applied
+
+
+def test_limit_max_grid_charge():
+    prices = [0.10] * 16 + [0.50] * 64
+    plan = make_plan(slots(prices, load=0.6), soc0=0, p=PARAMS, limits=Limits(max_grid_charge=2.0))
+    assert sum(r.grid_charge for r in plan.slots) <= 2.0 + 1e-6
+    assert "max_grid_charge" in plan.limits_applied
+
+
+def test_charge_limit_soc():
+    prices = [0.10] * 16 + [0.50] * 64
+    p = BatteryParams(capacity=10, feed_in_price=0.08, wear_cost=0.02, charge_limit=4.0)
+    plan = make_plan(slots(prices, load=0.6), soc0=0, p=p)
+    assert max(r.soc_end for r in plan.slots if r.mode is Mode.CHARGE) <= 4.0 + 1e-6
+
+
+def test_allowed_modes_normal_only():
+    prices = [0.10] * 16 + [0.50] * 64
+    plan = make_plan(slots(prices), soc0=0, p=PARAMS, allowed=[NORMAL_ONLY] * 80)
+    assert set(modes(plan)) == {Mode.NORMAL}
+
+
+def test_no_single_slot_flapping():
+    import random
+
+    rnd = random.Random(3)
+    prices = [0.25 + rnd.uniform(-0.03, 0.03) for _ in range(96)]
+    plan = make_plan(slots(prices, load=0.8), soc0=6, p=PARAMS)
+    m = modes(plan)
+    runs, start = [], 0
+    for i in range(1, len(m) + 1):
+        if i == len(m) or m[i] is not m[start]:
+            runs.append((m[start], i - start, i == len(m)))
+            start = i
+    assert all(length >= 2 or mode is Mode.NORMAL or last for mode, length, last in runs)
+
+
+def test_dst_days_have_92_and_100_slots():
+    tz = ZoneInfo("Europe/Berlin")
+    model = ConsumptionModel([], T0, tz)
+    for day, expected in ((datetime(2027, 3, 28, tzinfo=tz), 92), (datetime(2027, 10, 31, tzinfo=tz), 100)):
+        end = day + timedelta(days=1)
+        hours = int((end.astimezone(timezone.utc) - day.astimezone(timezone.utc)).total_seconds() // 3600)
+        prices = [(day.astimezone(timezone.utc) + timedelta(hours=h), 0.3) for h in range(hours)]
+        s = build_slots(day, prices, [], model)
+        assert len(s) == expected
+        assert all(b.start - a.start == timedelta(minutes=15) for a, b in zip(s, s[1:]))
+
+
+def test_load_from_components_skips_glitches():
+    h = [T0 + timedelta(hours=i) for i in range(3)]
+    series = {
+        "grid_import": {h[0]: 1.0, h[1]: 0.5, h[2]: 0.2},
+        "grid_export": {h[0]: 0.0, h[1]: 0.0, h[2]: 0.0},
+        "pv": {h[0]: 0.0, h[1]: 1.0, h[2]: 0.0},
+        "battery_charge": {h[0]: 0.0, h[1]: 0.8, h[2]: 0.0},
+        "battery_discharge": {h[0]: 0.3, h[1]: 0.0, h[2]: -1555.0},
+    }
+    assert load_from_components(series) == [(h[0], 1.3), (h[1], 0.7)]
+
+
+def test_tail_forecast_night_then_sun():
+    tz = timezone.utc
+    end = datetime(2027, 4, 15, 22, 0, tzinfo=tz)
+    model = ConsumptionModel([], end, tz, base_load=0.4)
+    pv = [(datetime(2027, 4, 16, 0, tzinfo=tz) + timedelta(minutes=30 * i),
+           3.0 if 8 <= i / 2 < 16 else 0.0) for i in range(48)]
+    tail = tail_forecast(end, pv, model)
+    assert abs(tail.deficit - 0.4 * 10) < 1e-6  # 22:00 .. 08:00
+    assert abs(tail.refill - (3.0 - 0.4) * 8) < 1e-6  # 08:00 .. 16:00
+    assert tail_forecast(end, pv[:10], model) is None  # forecast ends before sunrise
+
+
+def test_charge_at_limit_is_planned_as_hold_not_charge():
+    """Review finding: CHARGE storing nothing tied with HOLD and won."""
+    from dataclasses import replace
+
+    p = replace(PARAMS, capacity=11.6, charge_limit=8.0)
+    plan = make_plan(slots([0.25] * 16 + [0.45] * 16, load=2.0), soc0=8.0, p=p)
+    first = [r.mode for r in plan.slots[:16]]
+    assert Mode.CHARGE not in first
+    assert Mode.HOLD in first

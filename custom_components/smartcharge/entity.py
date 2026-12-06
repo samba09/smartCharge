@@ -15,6 +15,7 @@ class SmartChargeEntity(CoordinatorEntity[SmartChargeCoordinator]):
 
     def __init__(self, entry: SmartChargeConfigEntry, key: str) -> None:
         super().__init__(entry.runtime_data.coordinator)
+        self.runtime = entry.runtime_data
         self.controller = entry.runtime_data.controller
         self._attr_translation_key = key
         self._attr_unique_id = f"{entry.entry_id}_{key}"
@@ -24,6 +25,11 @@ class SmartChargeEntity(CoordinatorEntity[SmartChargeCoordinator]):
             entry_type=DeviceEntryType.SERVICE,
         )
 
+    _follow_controller = True  # False: only coordinator updates (large attributes)
+
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
+        if not self._follow_controller:
+            return
         self.async_on_remove(self.controller.add_listener(self.async_write_ha_state))
+        self.async_on_remove(self.runtime.health.add_listener(self.async_write_ha_state))

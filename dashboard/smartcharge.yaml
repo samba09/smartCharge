@@ -1,124 +1,90 @@
-# smartCharge dashboard section. Needs the HACS frontend card "apexcharts-card".
-# Paste into a dashboard in YAML mode (or as a "Manual" card each).
+# smartCharge dashboard section. Only built-in cards.
+# Paste into a dashboard in YAML mode (or each card as "Manual").
 type: vertical-stack
 cards:
   - type: entities
     title: smartCharge
     entities:
       - entity: sensor.smartcharge_mode
+      - type: attribute
+        entity: sensor.smartcharge_mode
+        attribute: source
+        name: Source
+      - type: attribute
+        entity: sensor.smartcharge_mode
+        attribute: applied
+        name: Applied to inverter
+      - entity: binary_sensor.smartcharge_problem
+      - type: attribute
+        entity: binary_sensor.smartcharge_problem
+        attribute: problems
+        name: Problems
       - entity: sensor.smartcharge_next_change
         format: relative
       - type: attribute
         entity: sensor.smartcharge_next_change
         attribute: next_mode
         name: Next mode
-      - entity: sensor.smartcharge_expected_savings
+      - entity: select.smartcharge_override
+      - type: attribute
+        entity: select.smartcharge_override
+        attribute: until
+        name: Override until
+      - entity: switch.smartcharge_control_inverter
+      - entity: sensor.smartcharge_plan
+        name: Planned at
+        format: relative
+
+  - type: entities
+    title: Next 24 h / last 24 h
+    entities:
       - entity: sensor.smartcharge_planned_grid_charging_next_24h
       - type: attribute
         entity: sensor.smartcharge_planned_grid_charging_next_24h
         attribute: cost
         name: Planned grid charging cost (EUR)
       - entity: sensor.smartcharge_planned_hold_time_next_24h
+      - entity: sensor.smartcharge_expected_savings
+      - entity: sensor.smartcharge_expected_savings_auto
+        name: Expected savings if auto
+      - entity: sensor.smartcharge_expected_savings_hold_only
+        name: Expected savings if hold only
       - entity: sensor.smartcharge_grid_charging_last_24h
       - type: attribute
         entity: sensor.smartcharge_grid_charging_last_24h
         attribute: cost
         name: Grid charging cost last 24h (EUR)
-      - entity: select.smartcharge_override
-      - entity: switch.smartcharge_control_inverter
-      - type: attribute
-        entity: sensor.smartcharge_mode
-        attribute: last_error
-        name: Last inverter error
+      - entity: sensor.smartcharge_realised_savings_total
 
-  - type: custom:apexcharts-card
-    header:
-      show: true
-      title: Plan
-      show_states: false
-    graph_span: 36h
-    span:
-      start: hour
-    now:
-      show: true
-      label: now
-    apex_config:
-      legend:
-        show: true
-      tooltip:
-        x:
-          format: ddd HH:mm
-    yaxis:
-      - id: price
-        decimals: 2
-        apex_config:
-          title:
-            text: EUR/kWh
-      - id: power
-        opposite: true
-        decimals: 1
-        apex_config:
-          title:
-            text: kW
-      - id: soc
-        min: 0
-        max: 100
-        show: false
-    series:
-      # Mode bands: full-height columns behind the lines
-      - entity: sensor.smartcharge_plan
-        name: Charge
-        yaxis_id: soc
-        type: column
-        color: "#2e7d32"
-        opacity: 0.25
-        show:
-          in_header: false
-        data_generator: |
-          return entity.attributes.plan.map(r =>
-            [new Date(r.start).getTime(), r.mode === "charge" ? 100 : 0]);
-      - entity: sensor.smartcharge_plan
-        name: Do not discharge
-        yaxis_id: soc
-        type: column
-        color: "#f9a825"
-        opacity: 0.25
-        show:
-          in_header: false
-        data_generator: |
-          return entity.attributes.plan.map(r =>
-            [new Date(r.start).getTime(), r.mode === "hold" ? 100 : 0]);
-      - entity: sensor.smartcharge_plan
-        name: Price
-        yaxis_id: price
-        type: line
-        curve: stepline
-        color: "#212121"
-        stroke_width: 2
-        data_generator: |
-          return entity.attributes.plan.map(r => [new Date(r.start).getTime(), r.price]);
-      - entity: sensor.smartcharge_plan
-        name: PV
-        yaxis_id: power
-        type: area
-        color: "#fbc02d"
-        opacity: 0.4
-        stroke_width: 1
-        data_generator: |
-          return entity.attributes.plan.map(r => [new Date(r.start).getTime(), r.pv]);
-      - entity: sensor.smartcharge_plan
-        name: Consumption
-        yaxis_id: power
-        type: line
-        color: "#c62828"
-        stroke_width: 1
-        data_generator: |
-          return entity.attributes.plan.map(r => [new Date(r.start).getTime(), r.load]);
-      - entity: sensor.smartcharge_plan
-        name: SoC
-        yaxis_id: soc
-        type: line
-        color: "#1565c0"
-        stroke_width: 3
-        data_generator: |
-          return entity.attributes.plan.map(r => [new Date(r.start).getTime() + 15 * 60000, r.soc]);
+  - type: entities
+    title: smartCharge limits
+    show_header_toggle: false
+    entities:
+      - entity: number.smartcharge_minimum_benefit
+      - entity: number.smartcharge_max_grid_charging_per_24h
+      - entity: number.smartcharge_max_hold_time_per_24h
+      - entity: number.smartcharge_max_soc_for_grid_charging
+      - entity: number.smartcharge_override_duration
+
+  - type: markdown
+    title: Plan
+    content: |
+      {% set p = state_attr('sensor.solar_smartcharge_plan', 'plan') or [] %}
+      {% set icon = {'normal': '⚪ normal', 'charge': '🟢 charge', 'hold': '🟡 hold'} %}
+      {% set ns = namespace(rows=[], start=none, mode=none, n=0, price=0, pv=0, load=0, soc=0) %}
+      {% for r in p %}
+      {% if r.mode != ns.mode and ns.mode is not none %}
+      {% set ns.rows = ns.rows + [[ns.start, r.start, ns.mode, ns.price / ns.n, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
+      {% set ns.n, ns.price, ns.pv, ns.load = 0, 0, 0, 0 %}
+      {% endif %}
+      {% if ns.n == 0 %}{% set ns.start, ns.mode = r.start, r.mode %}{% endif %}
+      {% set ns.n, ns.price, ns.pv, ns.load, ns.soc = ns.n + 1, ns.price + r.price, ns.pv + r.pv, ns.load + r.load, r.soc %}
+      {% if loop.last %}
+      {% set ns.rows = ns.rows + [[ns.start, none, ns.mode, ns.price / ns.n, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
+      {% endif %}
+      {% endfor %}
+      | Zeit | Modus | Ø Preis | Ø PV | Ø Last | SoC Ende |
+      |:--|:--|--:|--:|--:|--:|
+      {% for b in ns.rows -%}
+      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ as_datetime(b[1]).strftime('%H:%M') if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.3f' | format(b[3]) }} € | {{ '%.1f' | format(b[4]) }} kW | {{ '%.1f' | format(b[5]) }} kW | {{ '%.0f' | format(b[6]) }} % |
+      {% endfor %}

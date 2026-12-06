@@ -36,7 +36,7 @@ class ControlSwitch(SmartChargeEntity, SwitchEntity, RestoreEntity):
         await super().async_added_to_hass()
         last = await self.async_get_last_state()
         if last is not None and last.state == STATE_ON:
-            await self.controller.async_set_enabled(True)
+            self.controller.restore_enabled()  # no forced write: flash wear
 
     @property
     def is_on(self) -> bool:

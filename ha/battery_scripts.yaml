@@ -1,0 +1,45 @@
+# Replacements for the battery scripts in scripts.yaml.
+# smartCharge is the only component that writes 44039/44041; these scripts only
+# ask it for an override with a duration. After the duration the plan applies
+# again. Requires switch.smartcharge_control_inverter to be on.
+#
+# Keep battery_in_normalbetrieb only as an emergency switch while smartCharge
+# control is off (it writes the registers directly).
+
+lade_batterie_zwei_stunden_mit_voller_leistung:
+  alias: Lade Batterie (smartCharge, 4 h)
+  icon: mdi:battery-charging-80
+  mode: single
+  sequence:
+    - action: smartcharge.set_override
+      data:
+        mode: charge
+        minutes: 240
+
+batterie_30_minuten_nicht_entladen:
+  alias: Batterie 2 Stunden nicht entladen (smartCharge)
+  icon: mdi:battery-lock
+  mode: single
+  sequence:
+    - action: smartcharge.set_override
+      data:
+        mode: hold
+        minutes: 120
+
+battery_auto:
+  alias: Batterie nach Plan (smartCharge)
+  icon: mdi:battery-sync
+  mode: single
+  sequence:
+    - action: smartcharge.set_override
+      data:
+        mode: auto
+
+battery_auto_hold:
+  alias: Batterie nach Plan, nur halten (smartCharge)
+  icon: mdi:battery-lock
+  mode: single
+  sequence:
+    - action: smartcharge.set_override
+      data:
+        mode: auto_hold

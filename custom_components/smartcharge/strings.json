@@ -3,42 +3,63 @@
     "step": {
       "user": {
         "title": "smartCharge",
-        "description": "Plans the battery from Tibber prices, Solcast PV forecast and your consumption history.",
+        "description": "Plans the battery from Tibber prices, the Solcast PV forecast and your consumption history.",
         "data": {
           "soc_entity": "Battery SoC sensor (%)",
-          "consumption_entity": "House consumption sensor",
+          "reserve_entity": "Reserve SoC sensor (optional)",
           "pv_entities": "PV forecast sensors",
           "pv_estimate": "PV estimate",
           "tibber_home": "Tibber home name",
+          "consumption_entity": "House consumption sensor (optional)",
+          "grid_import_energy": "Grid import energy counter",
+          "grid_export_energy": "Grid export energy counter",
+          "pv_energy": "PV energy counter",
+          "battery_charge_energy": "Battery charge energy counter",
+          "battery_discharge_energy": "Battery discharge energy counter",
+          "grid_import_power": "Grid import power",
+          "grid_export_power": "Grid export power",
+          "charge_power_entity": "Battery charge power",
+          "discharge_power_entity": "Battery discharge power",
+          "conflict_scripts": "Conflicting scripts",
+          "setpoint_entity": "Read-back of register 44039 (optional)",
           "history_days": "Consumption history (days)",
           "capacity": "Battery capacity (kWh)",
-          "min_soc": "Minimum SoC (%)",
+          "min_soc": "Reserve SoC for backup power (%)",
           "max_power": "Maximum battery power (kW)",
           "charge_power": "Charge power in mode charge (kW)",
           "efficiency": "Efficiency per direction",
           "feed_in_price": "Feed-in price (EUR/kWh)",
           "wear_cost": "Battery wear cost (EUR/kWh grid-charged)",
           "modbus_hub": "Modbus hub name",
-          "modbus_slave": "Modbus slave / device address",
-          "reserve_entity": "Reserve SoC sensor (optional)",
-          "charge_power_entity": "Battery charge power sensor (optional)",
-          "min_benefit": "Minimum benefit (EUR/kWh)"
+          "modbus_slave": "Modbus slave / device address"
         },
         "data_description": {
-          "soc_entity": "Sunny Island register 30845 via modbus_hub.",
-          "consumption_entity": "Power (W/kW) or energy (kWh) sensor with long-term statistics. House load only, without battery charging.",
+          "soc_entity": "e.g. the Sunny Island SoC from the SMA integration.",
+          "reserve_entity": "Sunny Island register 31009 (lower discharge limit for self-consumption, %). Used if plausible, else the reserve below.",
           "pv_entities": "Solcast PV Forecast sensors with the detailedForecast attribute (today, tomorrow, ...).",
-          "pv_estimate": "pv_estimate = median, pv_estimate10 = pessimistic, pv_estimate90 = optimistic.",
+          "pv_estimate": "median, P10 (little sun: more grid charging and hold) or P90 (much sun: more normal, cautious about money).",
           "tibber_home": "Leave empty to use the first home.",
+          "consumption_entity": "Only if you have one. Otherwise consumption is calculated from the five energy counters below.",
+          "grid_import_energy": "kWh, total_increasing. For the consumption history.",
+          "grid_export_energy": "kWh, total_increasing.",
+          "pv_energy": "kWh, total_increasing.",
+          "battery_charge_energy": "kWh, total_increasing.",
+          "battery_discharge_energy": "kWh, total_increasing.",
+          "grid_import_power": "W. For the realised values.",
+          "grid_export_power": "W.",
+          "charge_power_entity": "W. For the realised values and the inverter check.",
+          "discharge_power_entity": "W. For the inverter check.",
+          "conflict_scripts": "While one of these scripts runs, smartCharge pauses its writes.",
+          "setpoint_entity": "Modbus sensor reading 44039 (int32, raw or scaled 0.01). Confirms the writes: modbus.write_register reports no bus errors.",
           "capacity": "Gross capacity, 0-100 %.",
-          "min_soc": "Used when no reserve SoC sensor is set. Energy below this SoC is kept for Notstrom.",
+          "min_soc": "Used when no plausible reserve sensor is set. Energy below this SoC is never used for price optimisation.",
           "efficiency": "Charge and discharge efficiency each, e.g. 0.93.",
-          "reserve_entity": "Sunny Island register 31009 (lower discharge limit for self-consumption, %). Overrides the reserve SoC below.",
-          "charge_power_entity": "Sunny Island register 31393 (W). Measures forced charging; without it the charge power setting is used.",
-          "wear_cost": "Cost of the extra cycle when charging from the grid: battery price / (cycles x usable kWh). PV cycles are not counted, they happen anyway.",
-          "min_benefit": "Safety margin: hold and charge are only planned when each shifted kWh earns at least this much. Higher = more cautious, more often normal."
+          "wear_cost": "Cost of the extra cycle when charging from the grid: battery price / (cycles x usable kWh). PV cycles are not counted."
         }
       }
+    },
+    "error": {
+      "consumption_source": "Set a house consumption sensor or all five energy counters."
     },
     "abort": {
       "already_configured": "smartCharge is already configured."
@@ -50,38 +71,77 @@
         "title": "smartCharge",
         "data": {
           "soc_entity": "Battery SoC sensor (%)",
-          "consumption_entity": "House consumption sensor",
+          "reserve_entity": "Reserve SoC sensor (optional)",
           "pv_entities": "PV forecast sensors",
           "pv_estimate": "PV estimate",
           "tibber_home": "Tibber home name",
+          "consumption_entity": "House consumption sensor (optional)",
+          "grid_import_energy": "Grid import energy counter",
+          "grid_export_energy": "Grid export energy counter",
+          "pv_energy": "PV energy counter",
+          "battery_charge_energy": "Battery charge energy counter",
+          "battery_discharge_energy": "Battery discharge energy counter",
+          "grid_import_power": "Grid import power",
+          "grid_export_power": "Grid export power",
+          "charge_power_entity": "Battery charge power",
+          "discharge_power_entity": "Battery discharge power",
+          "conflict_scripts": "Conflicting scripts",
+          "setpoint_entity": "Read-back of register 44039 (optional)",
           "history_days": "Consumption history (days)",
           "capacity": "Battery capacity (kWh)",
-          "min_soc": "Minimum SoC (%)",
+          "min_soc": "Reserve SoC for backup power (%)",
           "max_power": "Maximum battery power (kW)",
           "charge_power": "Charge power in mode charge (kW)",
           "efficiency": "Efficiency per direction",
           "feed_in_price": "Feed-in price (EUR/kWh)",
           "wear_cost": "Battery wear cost (EUR/kWh grid-charged)",
           "modbus_hub": "Modbus hub name",
-          "modbus_slave": "Modbus slave / device address",
-          "reserve_entity": "Reserve SoC sensor (optional)",
-          "charge_power_entity": "Battery charge power sensor (optional)",
-          "min_benefit": "Minimum benefit (EUR/kWh)"
+          "modbus_slave": "Modbus slave / device address"
         },
         "data_description": {
-          "soc_entity": "Sunny Island register 30845 via modbus_hub.",
-          "consumption_entity": "Power (W/kW) or energy (kWh) sensor with long-term statistics. House load only, without battery charging.",
+          "soc_entity": "e.g. the Sunny Island SoC from the SMA integration.",
+          "reserve_entity": "Sunny Island register 31009 (lower discharge limit for self-consumption, %). Used if plausible, else the reserve below.",
           "pv_entities": "Solcast PV Forecast sensors with the detailedForecast attribute (today, tomorrow, ...).",
-          "pv_estimate": "pv_estimate = median, pv_estimate10 = pessimistic, pv_estimate90 = optimistic.",
+          "pv_estimate": "median, P10 (little sun: more grid charging and hold) or P90 (much sun: more normal, cautious about money).",
           "tibber_home": "Leave empty to use the first home.",
+          "consumption_entity": "Only if you have one. Otherwise consumption is calculated from the five energy counters below.",
+          "grid_import_energy": "kWh, total_increasing. For the consumption history.",
+          "grid_export_energy": "kWh, total_increasing.",
+          "pv_energy": "kWh, total_increasing.",
+          "battery_charge_energy": "kWh, total_increasing.",
+          "battery_discharge_energy": "kWh, total_increasing.",
+          "grid_import_power": "W. For the realised values.",
+          "grid_export_power": "W.",
+          "charge_power_entity": "W. For the realised values and the inverter check.",
+          "discharge_power_entity": "W. For the inverter check.",
+          "conflict_scripts": "While one of these scripts runs, smartCharge pauses its writes.",
+          "setpoint_entity": "Modbus sensor reading 44039 (int32, raw or scaled 0.01). Confirms the writes: modbus.write_register reports no bus errors.",
           "capacity": "Gross capacity, 0-100 %.",
-          "min_soc": "Used when no reserve SoC sensor is set. Energy below this SoC is kept for Notstrom.",
+          "min_soc": "Used when no plausible reserve sensor is set. Energy below this SoC is never used for price optimisation.",
           "efficiency": "Charge and discharge efficiency each, e.g. 0.93.",
-          "reserve_entity": "Sunny Island register 31009 (lower discharge limit for self-consumption, %). Overrides the reserve SoC below.",
-          "charge_power_entity": "Sunny Island register 31393 (W). Measures forced charging; without it the charge power setting is used.",
-          "wear_cost": "Cost of the extra cycle when charging from the grid: battery price / (cycles x usable kWh). PV cycles are not counted, they happen anyway.",
-          "min_benefit": "Safety margin: hold and charge are only planned when each shifted kWh earns at least this much. Higher = more cautious, more often normal."
+          "wear_cost": "Cost of the extra cycle when charging from the grid: battery price / (cycles x usable kWh). PV cycles are not counted."
         }
+      }
+    },
+    "error": {
+      "consumption_source": "Set a house consumption sensor or all five energy counters."
+    }
+  },
+  "selector": {
+    "pv_estimate": {
+      "options": {
+        "pv_estimate": "Median",
+        "pv_estimate10": "P10 (pessimistic sun)",
+        "pv_estimate90": "P90 (optimistic sun)"
+      }
+    },
+    "override_mode": {
+      "options": {
+        "auto": "Auto (plan)",
+        "auto_hold": "Auto, hold only (no grid charging)",
+        "normal": "Normal (self-consumption)",
+        "charge": "Charge",
+        "hold": "Do not discharge"
       }
     }
   },
@@ -104,14 +164,60 @@
       "savings": {
         "name": "Expected savings"
       },
-      "grid_charged_24h": {
-        "name": "Grid charging last 24h"
+      "savings_auto": {
+        "name": "Expected savings auto"
+      },
+      "savings_auto_hold": {
+        "name": "Expected savings hold only"
       },
       "planned_grid_charge_24h": {
         "name": "Planned grid charging next 24h"
       },
       "planned_hold_24h": {
         "name": "Planned hold time next 24h"
+      },
+      "grid_charged_24h": {
+        "name": "Grid charging last 24h"
+      },
+      "grid_charged_total": {
+        "name": "Grid charged total"
+      },
+      "grid_charge_cost_total": {
+        "name": "Grid charging cost total"
+      },
+      "charge_time_total": {
+        "name": "Charge time total"
+      },
+      "hold_time_total": {
+        "name": "Hold time total"
+      },
+      "held_energy_total": {
+        "name": "Held energy total"
+      },
+      "realised_savings_total": {
+        "name": "Realised savings total"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    },
+    "number": {
+      "min_benefit": {
+        "name": "Minimum benefit"
+      },
+      "max_grid_charge": {
+        "name": "Max grid charging per 24h"
+      },
+      "max_hold_hours": {
+        "name": "Max hold time per 24h"
+      },
+      "max_charge_soc": {
+        "name": "Max SoC for grid charging"
+      },
+      "override_minutes": {
+        "name": "Override duration"
       }
     },
     "select": {
@@ -119,6 +225,7 @@
         "name": "Override",
         "state": {
           "auto": "Auto (plan)",
+          "auto_hold": "Auto, hold only (no grid charging)",
           "normal": "Normal (self-consumption)",
           "charge": "Charge",
           "hold": "Do not discharge"
@@ -129,6 +236,68 @@
       "control": {
         "name": "Control inverter"
       }
+    }
+  },
+  "issues": {
+    "tibber_home_not_found": {
+      "title": "Tibber home not found",
+      "description": "The configured Tibber home does not exist: {detail}. Fix the home name in the smartCharge options."
+    },
+    "pv_forecast_missing": {
+      "title": "PV forecast missing",
+      "description": "smartCharge has no Solcast forecast for the whole plan and only uses mode normal: {detail}. Check the Solcast integration and enable the detailed forecast attribute."
+    },
+    "pv_forecast_stale": {
+      "title": "PV forecast outdated",
+      "description": "The Solcast forecast was not updated for more than 24 hours ({detail}). smartCharge only uses mode normal."
+    },
+    "consumption_history_missing": {
+      "title": "No consumption history",
+      "description": "smartCharge found no hours with complete statistics for the consumption ({detail}) and uses a flat 0.4 kW. Check the energy counters in the options."
+    },
+    "write_failed": {
+      "title": "Writing to the inverter fails",
+      "description": "smartCharge cannot write to the Sunny Island: {detail}. Check the modbus hub."
+    },
+    "inverter_not_following": {
+      "title": "Inverter does not follow",
+      "description": "The battery power does not match the mode smartCharge wrote ({detail}). Check the Sunny Island and whether other scripts write the same registers."
+    },
+    "setpoint_lost": {
+      "title": "Inverter setpoint differs",
+      "description": "Register 44039 read back from the Sunny Island does not match the last write ({detail}). smartCharge keeps rewriting it every 2 minutes; check the modbus hub and 40210 (must be 1079: external setting)."
+    },
+    "handback_failed": {
+      "title": "Battery not handed back to the inverter",
+      "description": "Control was turned off, but writing normal to the Sunny Island failed ({detail}). smartCharge retries with increasing delays. Until then the inverter keeps the last mode."
+    }
+  },
+  "services": {
+    "set_override": {
+      "name": "Set override",
+      "description": "Force a mode for a while, or choose the strategy auto / auto_hold.",
+      "fields": {
+        "mode": {
+          "name": "Mode",
+          "description": "auto / auto_hold end the override and choose the strategy: auto_hold plans without grid charging."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Duration. Default: the override duration setting."
+        },
+        "until": {
+          "name": "Until",
+          "description": "End time instead of minutes."
+        }
+      }
+    },
+    "clear_override": {
+      "name": "Clear override",
+      "description": "Return to the plan."
+    },
+    "replan": {
+      "name": "Replan",
+      "description": "Recalculate the plan now."
     }
   }
 }

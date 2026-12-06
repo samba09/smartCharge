@@ -1,0 +1,19 @@
+set_override:
+  fields:
+    mode:
+      required: true
+      selector:
+        select:
+          options: [auto, auto_hold, normal, charge, hold]
+          translation_key: override_mode
+    minutes:
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+    until:
+      selector:
+        datetime:
+clear_override:
+replan:

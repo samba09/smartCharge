@@ -1,12 +1,20 @@
 {
   "domain": "smartcharge",
   "name": "smartCharge",
-  "after_dependencies": ["tibber", "modbus", "solcast_solar"],
+  "after_dependencies": [
+    "tibber",
+    "modbus",
+    "solcast_solar"
+  ],
   "codeowners": [],
   "config_flow": true,
-  "dependencies": ["recorder"],
+  "dependencies": [
+    "recorder"
+  ],
   "documentation": "https://github.com/",
   "iot_class": "calculated",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0",
+  "integration_type": "service",
+  "single_config_entry": true
 }
