@@ -1,0 +1,134 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "smartCharge",
+        "description": "Plans the battery from Tibber prices, Solcast PV forecast and your consumption history.",
+        "data": {
+          "soc_entity": "Battery SoC sensor (%)",
+          "consumption_entity": "House consumption sensor",
+          "pv_entities": "PV forecast sensors",
+          "pv_estimate": "PV estimate",
+          "tibber_home": "Tibber home name",
+          "history_days": "Consumption history (days)",
+          "capacity": "Battery capacity (kWh)",
+          "min_soc": "Minimum SoC (%)",
+          "max_power": "Maximum battery power (kW)",
+          "charge_power": "Charge power in mode charge (kW)",
+          "efficiency": "Efficiency per direction",
+          "feed_in_price": "Feed-in price (EUR/kWh)",
+          "wear_cost": "Battery wear cost (EUR/kWh grid-charged)",
+          "modbus_hub": "Modbus hub name",
+          "modbus_slave": "Modbus slave / device address",
+          "reserve_entity": "Reserve SoC sensor (optional)",
+          "charge_power_entity": "Battery charge power sensor (optional)",
+          "min_benefit": "Minimum benefit (EUR/kWh)"
+        },
+        "data_description": {
+          "soc_entity": "Sunny Island register 30845 via modbus_hub.",
+          "consumption_entity": "Power (W/kW) or energy (kWh) sensor with long-term statistics. House load only, without battery charging.",
+          "pv_entities": "Solcast PV Forecast sensors with the detailedForecast attribute (today, tomorrow, ...).",
+          "pv_estimate": "pv_estimate = median, pv_estimate10 = pessimistic, pv_estimate90 = optimistic.",
+          "tibber_home": "Leave empty to use the first home.",
+          "capacity": "Gross capacity, 0-100 %.",
+          "min_soc": "Used when no reserve SoC sensor is set. Energy below this SoC is kept for Notstrom.",
+          "efficiency": "Charge and discharge efficiency each, e.g. 0.93.",
+          "reserve_entity": "Sunny Island register 31009 (lower discharge limit for self-consumption, %). Overrides the reserve SoC below.",
+          "charge_power_entity": "Sunny Island register 31393 (W). Measures forced charging; without it the charge power setting is used.",
+          "wear_cost": "Cost of the extra cycle when charging from the grid: battery price / (cycles x usable kWh). PV cycles are not counted, they happen anyway.",
+          "min_benefit": "Safety margin: hold and charge are only planned when each shifted kWh earns at least this much. Higher = more cautious, more often normal."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "smartCharge is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "smartCharge",
+        "data": {
+          "soc_entity": "Battery SoC sensor (%)",
+          "consumption_entity": "House consumption sensor",
+          "pv_entities": "PV forecast sensors",
+          "pv_estimate": "PV estimate",
+          "tibber_home": "Tibber home name",
+          "history_days": "Consumption history (days)",
+          "capacity": "Battery capacity (kWh)",
+          "min_soc": "Minimum SoC (%)",
+          "max_power": "Maximum battery power (kW)",
+          "charge_power": "Charge power in mode charge (kW)",
+          "efficiency": "Efficiency per direction",
+          "feed_in_price": "Feed-in price (EUR/kWh)",
+          "wear_cost": "Battery wear cost (EUR/kWh grid-charged)",
+          "modbus_hub": "Modbus hub name",
+          "modbus_slave": "Modbus slave / device address",
+          "reserve_entity": "Reserve SoC sensor (optional)",
+          "charge_power_entity": "Battery charge power sensor (optional)",
+          "min_benefit": "Minimum benefit (EUR/kWh)"
+        },
+        "data_description": {
+          "soc_entity": "Sunny Island register 30845 via modbus_hub.",
+          "consumption_entity": "Power (W/kW) or energy (kWh) sensor with long-term statistics. House load only, without battery charging.",
+          "pv_entities": "Solcast PV Forecast sensors with the detailedForecast attribute (today, tomorrow, ...).",
+          "pv_estimate": "pv_estimate = median, pv_estimate10 = pessimistic, pv_estimate90 = optimistic.",
+          "tibber_home": "Leave empty to use the first home.",
+          "capacity": "Gross capacity, 0-100 %.",
+          "min_soc": "Used when no reserve SoC sensor is set. Energy below this SoC is kept for Notstrom.",
+          "efficiency": "Charge and discharge efficiency each, e.g. 0.93.",
+          "reserve_entity": "Sunny Island register 31009 (lower discharge limit for self-consumption, %). Overrides the reserve SoC below.",
+          "charge_power_entity": "Sunny Island register 31393 (W). Measures forced charging; without it the charge power setting is used.",
+          "wear_cost": "Cost of the extra cycle when charging from the grid: battery price / (cycles x usable kWh). PV cycles are not counted, they happen anyway.",
+          "min_benefit": "Safety margin: hold and charge are only planned when each shifted kWh earns at least this much. Higher = more cautious, more often normal."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "mode": {
+        "name": "Mode",
+        "state": {
+          "normal": "Normal (self-consumption)",
+          "charge": "Charge",
+          "hold": "Do not discharge"
+        }
+      },
+      "plan": {
+        "name": "Plan"
+      },
+      "next_change": {
+        "name": "Next change"
+      },
+      "savings": {
+        "name": "Expected savings"
+      },
+      "grid_charged_24h": {
+        "name": "Grid charging last 24h"
+      },
+      "planned_grid_charge_24h": {
+        "name": "Planned grid charging next 24h"
+      },
+      "planned_hold_24h": {
+        "name": "Planned hold time next 24h"
+      }
+    },
+    "select": {
+      "override": {
+        "name": "Override",
+        "state": {
+          "auto": "Auto (plan)",
+          "normal": "Normal (self-consumption)",
+          "charge": "Charge",
+          "hold": "Do not discharge"
+        }
+      }
+    },
+    "switch": {
+      "control": {
+        "name": "Control inverter"
+      }
+    }
+  }
+}

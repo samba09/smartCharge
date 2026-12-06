@@ -1,0 +1,124 @@
+# smartCharge dashboard section. Needs the HACS frontend card "apexcharts-card".
+# Paste into a dashboard in YAML mode (or as a "Manual" card each).
+type: vertical-stack
+cards:
+  - type: entities
+    title: smartCharge
+    entities:
+      - entity: sensor.smartcharge_mode
+      - entity: sensor.smartcharge_next_change
+        format: relative
+      - type: attribute
+        entity: sensor.smartcharge_next_change
+        attribute: next_mode
+        name: Next mode
+      - entity: sensor.smartcharge_expected_savings
+      - entity: sensor.smartcharge_planned_grid_charging_next_24h
+      - type: attribute
+        entity: sensor.smartcharge_planned_grid_charging_next_24h
+        attribute: cost
+        name: Planned grid charging cost (EUR)
+      - entity: sensor.smartcharge_planned_hold_time_next_24h
+      - entity: sensor.smartcharge_grid_charging_last_24h
+      - type: attribute
+        entity: sensor.smartcharge_grid_charging_last_24h
+        attribute: cost
+        name: Grid charging cost last 24h (EUR)
+      - entity: select.smartcharge_override
+      - entity: switch.smartcharge_control_inverter
+      - type: attribute
+        entity: sensor.smartcharge_mode
+        attribute: last_error
+        name: Last inverter error
+
+  - type: custom:apexcharts-card
+    header:
+      show: true
+      title: Plan
+      show_states: false
+    graph_span: 36h
+    span:
+      start: hour
+    now:
+      show: true
+      label: now
+    apex_config:
+      legend:
+        show: true
+      tooltip:
+        x:
+          format: ddd HH:mm
+    yaxis:
+      - id: price
+        decimals: 2
+        apex_config:
+          title:
+            text: EUR/kWh
+      - id: power
+        opposite: true
+        decimals: 1
+        apex_config:
+          title:
+            text: kW
+      - id: soc
+        min: 0
+        max: 100
+        show: false
+    series:
+      # Mode bands: full-height columns behind the lines
+      - entity: sensor.smartcharge_plan
+        name: Charge
+        yaxis_id: soc
+        type: column
+        color: "#2e7d32"
+        opacity: 0.25
+        show:
+          in_header: false
+        data_generator: |
+          return entity.attributes.plan.map(r =>
+            [new Date(r.start).getTime(), r.mode === "charge" ? 100 : 0]);
+      - entity: sensor.smartcharge_plan
+        name: Do not discharge
+        yaxis_id: soc
+        type: column
+        color: "#f9a825"
+        opacity: 0.25
+        show:
+          in_header: false
+        data_generator: |
+          return entity.attributes.plan.map(r =>
+            [new Date(r.start).getTime(), r.mode === "hold" ? 100 : 0]);
+      - entity: sensor.smartcharge_plan
+        name: Price
+        yaxis_id: price
+        type: line
+        curve: stepline
+        color: "#212121"
+        stroke_width: 2
+        data_generator: |
+          return entity.attributes.plan.map(r => [new Date(r.start).getTime(), r.price]);
+      - entity: sensor.smartcharge_plan
+        name: PV
+        yaxis_id: power
+        type: area
+        color: "#fbc02d"
+        opacity: 0.4
+        stroke_width: 1
+        data_generator: |
+          return entity.attributes.plan.map(r => [new Date(r.start).getTime(), r.pv]);
+      - entity: sensor.smartcharge_plan
+        name: Consumption
+        yaxis_id: power
+        type: line
+        color: "#c62828"
+        stroke_width: 1
+        data_generator: |
+          return entity.attributes.plan.map(r => [new Date(r.start).getTime(), r.load]);
+      - entity: sensor.smartcharge_plan
+        name: SoC
+        yaxis_id: soc
+        type: line
+        color: "#1565c0"
+        stroke_width: 3
+        data_generator: |
+          return entity.attributes.plan.map(r => [new Date(r.start).getTime() + 15 * 60000, r.soc]);
