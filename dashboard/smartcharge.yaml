@@ -1,6 +1,8 @@
 # smartCharge dashboard section. Only built-in cards.
 # Paste into a dashboard in YAML mode (or each card as "Manual").
 type: vertical-stack
+grid_options:
+  columns: full  # full width in a sections view
 cards:
   - type: entities
     title: smartCharge
@@ -86,5 +88,5 @@ cards:
       | Zeit | Modus | Ø Preis | Ø PV | Ø Last | SoC Ende |
       |:--|:--|--:|--:|--:|--:|
       {% for b in ns.rows -%}
-      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ as_datetime(b[1]).strftime('%H:%M') if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.3f' | format(b[3]) }} € | {{ '%.1f' | format(b[4]) }} kW | {{ '%.1f' | format(b[5]) }} kW | {{ '%.0f' | format(b[6]) }} % |
+      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ (as_datetime(b[1]).strftime('%a %H:%M') if as_datetime(b[1]).date() != as_datetime(b[0]).date() else as_datetime(b[1]).strftime('%H:%M')) if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.3f' | format(b[3]) }} € | {{ '%.1f' | format(b[4]) }} kW | {{ '%.1f' | format(b[5]) }} kW | {{ '%.0f' | format(b[6]) }} % |
       {% endfor %}
