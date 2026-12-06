@@ -71,7 +71,7 @@ cards:
   - type: markdown
     title: Plan
     content: |
-      {% set p = state_attr('sensor.solar_smartcharge_plan', 'plan') or [] %}
+      {% set p = state_attr(integration_entities('smartcharge') | select('match', 'sensor\\..*smartcharge_plan$') | first | default('sensor.smartcharge_plan'), 'plan') or [] %}
       {% set icon = {'normal': '⚪ normal', 'charge': '🟢 charge', 'hold': '🟡 hold'} %}
       {% set ns = namespace(rows=[], start=none, mode=none, n=0, price=0, pv=0, load=0, soc=0) %}
       {% for r in p %}
