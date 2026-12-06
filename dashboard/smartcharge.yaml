@@ -85,8 +85,8 @@ cards:
       {% set ns.rows = ns.rows + [[ns.start, none, ns.mode, ns.price / ns.n, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
       {% endif %}
       {% endfor %}
-      | Zeit | Modus | Ø Preis | Ø PV | Ø Last | SoC Ende |
+      | Zeit | Modus | €/kWh | PV kW | Last kW | SoC % |
       |:--|:--|--:|--:|--:|--:|
       {% for b in ns.rows -%}
-      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ (as_datetime(b[1]).strftime('%a %H:%M') if as_datetime(b[1]).date() != as_datetime(b[0]).date() else as_datetime(b[1]).strftime('%H:%M')) if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.3f' | format(b[3]) }} € | {{ '%.1f' | format(b[4]) }} kW | {{ '%.1f' | format(b[5]) }} kW | {{ '%.0f' | format(b[6]) }} % |
+      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ (as_datetime(b[1]).strftime('%a %H:%M') if as_datetime(b[1]).date() != as_datetime(b[0]).date() else as_datetime(b[1]).strftime('%H:%M')) if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.2f' | format(b[3]) }} | {{ '%.1f' | format(b[4]) }} | {{ '%.1f' | format(b[5]) }} | {{ '%.0f' | format(b[6]) }} |
       {% endfor %}
