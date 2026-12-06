@@ -53,7 +53,7 @@ a slot is:
 grid import × price − feed-in × 0.11 EUR + grid-charged kWh × wear cost
 ```
 
-The wear cost (default 0.20 EUR/kWh) is only charged on energy charged from
+The wear cost (default 0.12 EUR/kWh) is only charged on energy charged from
 the grid. Charging from PV happens anyway.
 
 ### 3. Dynamic programming over the state of charge
@@ -127,7 +127,7 @@ after the timeout 41195 (300 s on the owner's installation, fallback 41193 =
 becomes `hold` until the SoC is 2 points below the limit. Without a valid
 plan the mode is `normal`.
 
-### Example: Monday, 7 Dec 2026
+### Example: Monday, 7 Dec 2026 (planned with a wear cost of 0.20)
 
 Prices: about 0.46 EUR at night, 0.87–1.04 EUR from 07:00 to 09:15. The
 battery is at the reserve.
@@ -142,8 +142,8 @@ battery is at the reserve.
 A grid-charged kWh costs (0.46 + 0.20 wear) / 0.865 ≈ 0.76 EUR when it comes
 back out. Only the hours above that are worth charging for, and the house
 needs about 1.3 kWh in them: exactly the 1.5 kWh × 0.865 that is charged.
-With a wear cost of 0.10 the break-even falls to 0.65 EUR and it charges
-2.0 kWh. With a full battery on Sunday afternoon it would instead cover the
+With a wear cost of 0.12 the break-even falls to 0.67 EUR and it charges
+2.0 kWh (04:00–05:00). With a full battery on Sunday afternoon it would instead cover the
 Sunday evening, hold about 5 kWh through the cheap night and use it for the
 Monday morning peak (1.04 EUR more savings than the inverter alone).
 

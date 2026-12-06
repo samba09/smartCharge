@@ -347,7 +347,7 @@ Options (setup form, change reloads the integration):
 | Charge power | 2.0 kW | mode `charge` |
 | Efficiency per direction | 0.93 | |
 | Feed-in price | 0.11 EUR/kWh | |
-| Wear cost | 0.20 EUR/kWh grid-charged | battery price / (cycles × usable kWh). Grid charging pays off when price_later × 0.865 > price_now + wear, e.g. 0.25 now needs ≥ 0.52 later; with 0.20 grid charging is rare |
+| Wear cost | 0.12 EUR/kWh grid-charged | battery price / (cycles × capacity); typical LFP 0.05–0.10, 0.12 keeps a margin. Grid charging pays off when price_later × 0.865 > price_now + wear, e.g. 0.46 now needs ≥ 0.67 later (0.76 with 0.20). Owner changed 0.20 → 0.12 on 6 Dec 2026 |
 | Modbus hub / slave | `modbus_hub` / 3 | |
 
 Number entities (no reload): Minimum benefit 0.02 EUR/kWh, Max grid charging
