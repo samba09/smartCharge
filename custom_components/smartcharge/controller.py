@@ -40,6 +40,7 @@ from .const import (
     CONF_MODBUS_HUB,
     CONF_MODBUS_SLAVE,
     CHECK_INTERVAL,
+    SMA_NAN,
     REFRESH_SLACK,
     CONF_SETPOINT_ENTITY,
     CONF_SOC_ENTITY,
@@ -437,7 +438,11 @@ class Controller:
             self.health.set("inverter_not_following", True, mismatch)
 
     def _readback(self) -> float | None:
-        return self._float(self.options.get(CONF_SETPOINT_ENTITY))
+        value = self._float(self.options.get(CONF_SETPOINT_ENTITY))
+        # SMA reports "no value" as 0x80000000 (S32 NaN): no read-back available.
+        if value is None or value in SMA_NAN:
+            return None
+        return value
 
     def _readback_matches(self, mode: Mode) -> bool:
         value = self._readback()

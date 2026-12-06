@@ -379,10 +379,12 @@ input and inverter check thresholds (`const.py`).
   over a few months.
 * O3 While control is on, the old scripts must be replaced
   (`ha/battery_scripts.yaml`) and the old pyscript removed.
-* O4 Read 40210 (must be 1079), 41195 (timeout) and 41193 (fallback) on the
-  installation. The 2-minute rewrite needs 41195 > 120 s; 300 s gives
-  margin. With 2507 (apply fallback) the inverter returns to its own
-  behaviour when HA stops; with 2506 (keep values) it keeps the last mode.
+* O4 Settled on 6 Dec 2026 by reading the inverter: 40210 = 1079 (external
+  setting), 41195 = 300 s timeout, 41193 = 2507 (apply fallback values). So
+  the 2-minute rewrite is needed, and when HA stops the Sunny Island returns
+  to its own behaviour after 5 minutes. Reading 44039 back returns the SMA
+  NaN 0x80000000 on this installation: the read-back (F4.13) is not
+  available here and NaN is treated as "no read-back".
 * O5 Community reports differ on whether `hold` (44039 = 0) still lets PV
   surplus charge the battery. The manual says the configured mode runs
   within the limits, so it should; check on a sunny day.

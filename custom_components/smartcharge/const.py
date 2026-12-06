@@ -103,6 +103,7 @@ POWER_FREE = 10000  # 100.00 % of the nominal power
 WRITE_GAP = 0.6  # seconds between the two register writes
 CHECK_INTERVAL = 120  # s, decide, account, check and rewrite the setpoint this often
 BACKOFF_MAX = 1800  # s, longest wait between retries after failed writes
+SMA_NAN = (-2147483648.0, 2147483648.0, -21474836.48)  # S32 NaN, raw / unsigned / scaled 0.01
 REFRESH_SLACK = 10  # s, timer jitter: a rewrite is due after CHECK_INTERVAL - this
 CHARGE_LIMIT_HYSTERESIS = 2.0  # percent points below the limit before charging again
 PLAN_MAX_AGE = 1800  # s a plan stays valid when refreshes fail

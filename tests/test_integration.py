@@ -437,6 +437,13 @@ async def test_setpoint_readback(env: Env, freezer):
         await env.tick(freezer, 2)
     assert "setpoint_lost" in hass.states.get(PROBLEM).attributes["problems"]
     assert hass.states.get(MODE).attributes["applied"] is False
+    hass.states.async_set("sensor.si_44039", "-2147483648")  # SMA NaN: no read-back
+    await env.tick(freezer, 2)
+    assert "setpoint_lost" not in hass.states.get(PROBLEM).attributes["problems"]
+    hass.states.async_set("sensor.si_44039", "10000")
+    for _ in range(4):
+        await env.tick(freezer, 2)
+    assert "setpoint_lost" in hass.states.get(PROBLEM).attributes["problems"]
     hass.states.async_set("sensor.si_44039", "-60.61")  # scaled 0.01 works too
     await env.tick(freezer, 2)
     assert "setpoint_lost" not in hass.states.get(PROBLEM).attributes["problems"]
