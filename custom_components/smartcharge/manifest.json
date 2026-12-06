@@ -6,15 +6,18 @@
     "modbus",
     "solcast_solar"
   ],
-  "codeowners": [],
+  "codeowners": [
+    "@samba09"
+  ],
   "config_flow": true,
   "dependencies": [
     "recorder"
   ],
-  "documentation": "https://github.com/",
+  "documentation": "https://github.com/samba09/smartCharge",
   "iot_class": "calculated",
   "requirements": [],
   "version": "0.2.0",
   "integration_type": "service",
-  "single_config_entry": true
+  "single_config_entry": true,
+  "issue_tracker": "https://github.com/samba09/smartCharge/issues"
 }
