@@ -82,6 +82,11 @@ So the planner neither hoards nor dumps.
   (typical in spring, when the sun refills the battery anyway).
 * A `charge` slot that would store nothing (battery full or at the limit) is
   not considered; that is a `hold`.
+* **Sunny slots** (PV above the load on average): `normal` and `hold` do the
+  same in the model, but short load peaks inside the slot come from the
+  battery in `normal` and from the grid in `hold`. The planner holds if a
+  stored kWh is worth more later (value from the DP, divided by 0.93) than
+  the grid price now plus the minimum benefit, otherwise it stays `normal`.
 * **Hard limits** for the next 24 h (number entities): maximum grid charging
   in kWh, maximum hold time in hours, maximum SoC for grid charging. If the
   plan exceeds one, the mode is kept only in the cheapest slots and the

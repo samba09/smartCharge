@@ -276,9 +276,33 @@ def _dp(
             score += _interp(values[t + 1], step, res[0])
             if best is None or score < best[0]:
                 best = (score, mode, res[0])
-        chosen.append(best[1])
+        mode = best[1]
+        if mode is not Mode.CHARGE and slot.pv >= slot.load and Mode.HOLD in allowed[t] and Mode.NORMAL in allowed[t]:
+            mode = _surplus_mode(slot, p, values[t + 1], step, best[2])
+        chosen.append(mode)
         soc = best[2]
     return chosen
+
+
+def _surplus_mode(slot: Slot, p: BatteryParams, value_next: list[float], step: float, soc: float) -> Mode:
+    """NORMAL or HOLD for a slot whose average PV covers the load.
+
+    On average both modes do the same (the surplus charges the battery), but
+    short load peaks inside the slot come from the battery in NORMAL and from
+    the grid in HOLD. Hold if a stored kWh is worth more later than the grid
+    price now (plus the safety margin). The size of the peaks does not matter
+    for this decision, only the comparison per kWh.
+    """
+    hi = min(soc + step, p.capacity)
+    lo = max(0.0, hi - step)
+    if hi - lo <= 0:
+        return Mode.NORMAL
+    # Cost-to-go falls as the stored energy rises: EUR per kWh in the battery.
+    worth_stored = (_interp(value_next, step, lo) - _interp(value_next, step, hi)) / (hi - lo)
+    # A peak of x kWh taken from the battery removes x / eff_discharge stored.
+    if worth_stored / p.eff_discharge > slot.price + p.min_benefit:
+        return Mode.HOLD
+    return Mode.NORMAL
 
 
 def simulate_modes(

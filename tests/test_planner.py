@@ -10,6 +10,7 @@ from custom_components.smartcharge.forecast import (
 from zoneinfo import ZoneInfo
 
 from custom_components.smartcharge.planner import (
+    NO_GRID_CHARGE,
     NORMAL_ONLY,
     BatteryParams,
     Limits,
@@ -287,3 +288,30 @@ def test_charge_at_limit_is_planned_as_hold_not_charge():
     first = [r.mode for r in plan.slots[:16]]
     assert Mode.CHARGE not in first
     assert Mode.HOLD in first
+
+
+def test_surplus_slots_hold_when_stored_energy_is_worth_more_later():
+    # Cheap sunny midday (PV above load), expensive evening, battery not full:
+    # short load peaks at midday should come from the grid, not the battery.
+    s = slots([0.25] * 16 + [0.50] * 24, pv=[2.0] * 16 + [0.0] * 24, load=0.5)
+    for slot in s[16:]:
+        slot.load = 2.0 * 0.25  # evening needs 12 kWh, more than the battery gets
+    # Without grid charging (strategy "hold only"), else CHARGE wins at 0.25.
+    plan = make_plan(s, soc0=2, p=PARAMS, allowed=[NO_GRID_CHARGE] * 40)
+    assert all(m is Mode.HOLD for m in modes(plan)[:16])
+    # Same energy flows as with NORMAL: the model cost does not change.
+    normal = make_plan(s, soc0=2, p=PARAMS, allowed=[NORMAL_ONLY] * 40)
+    assert abs(plan.cost - normal.cost) < 1e-9
+
+
+def test_surplus_slots_stay_normal_when_battery_has_enough_for_later():
+    # The evening needs only 3 kWh, the battery gets 7.6 kWh: peaks may use it.
+    s = slots([0.25] * 16 + [0.50] * 24, pv=[2.0] * 16 + [0.0] * 24, load=0.5)
+    assert Mode.HOLD not in modes(make_plan(s, soc0=2, p=PARAMS))
+
+
+def test_surplus_slots_stay_normal_with_flat_prices():
+    prices = [0.30] * 40
+    pv = [2.0] * 16 + [0.0] * 24
+    plan = make_plan(slots(prices, pv=pv, load=0.5), soc0=2, p=PARAMS)
+    assert Mode.HOLD not in modes(plan)
