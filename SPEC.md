@@ -135,6 +135,15 @@ The register list marks every RW parameter with "do not write cyclically";
   not part of the reported cost. [test_min_benefit_suppresses_small_gains]
 * F2.11 When PV will refill the battery anyway (typical in spring), the
   planner does not hold energy overnight. [test_spring_no_needless_hold]
+* F2.11a In a slot where PV covers the load on average, `normal` and `hold`
+  cost the same in the model. Short load peaks inside the slot would come from
+  the battery in `normal` and from the grid in `hold`, so the planner chooses
+  `hold` if a stored kWh (marginal value of the DP, divided by the discharge
+  efficiency) is worth more than the grid price plus *Minimum benefit*,
+  otherwise `normal`. The size of the peaks is not needed for this decision.
+  [test_surplus_slots_hold_when_stored_energy_is_worth_more_later,
+  test_surplus_slots_stay_normal_when_battery_has_enough_for_later,
+  test_surplus_slots_stay_normal_with_flat_prices]
 * F2.12 Hard limits within the next 24 h of the plan, set with number
   entities and applied without reload:
   * *Max grid charging per 24h* (kWh, default 12): `charge` is kept in the
