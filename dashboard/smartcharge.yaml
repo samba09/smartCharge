@@ -73,20 +73,20 @@ cards:
     content: |
       {% set p = state_attr(integration_entities('smartcharge') | select('match', 'sensor\\..*smartcharge_plan$') | first | default('sensor.smartcharge_plan'), 'plan') or [] %}
       {% set icon = {'normal': '⚪ normal', 'charge': '🟢 charge', 'hold': '🟡 hold'} %}
-      {% set ns = namespace(rows=[], start=none, mode=none, n=0, price=0, pv=0, load=0, soc=0) %}
+      {% set ns = namespace(rows=[], start=none, mode=none, n=0, lo=0, hi=0, pv=0, load=0, soc=0) %}
       {% for r in p %}
       {% if r.mode != ns.mode and ns.mode is not none %}
-      {% set ns.rows = ns.rows + [[ns.start, r.start, ns.mode, ns.price / ns.n, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
-      {% set ns.n, ns.price, ns.pv, ns.load = 0, 0, 0, 0 %}
+      {% set ns.rows = ns.rows + [[ns.start, r.start, ns.mode, ns.lo, ns.hi, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
+      {% set ns.n, ns.pv, ns.load = 0, 0, 0 %}
       {% endif %}
-      {% if ns.n == 0 %}{% set ns.start, ns.mode = r.start, r.mode %}{% endif %}
-      {% set ns.n, ns.price, ns.pv, ns.load, ns.soc = ns.n + 1, ns.price + r.price, ns.pv + r.pv, ns.load + r.load, r.soc %}
+      {% if ns.n == 0 %}{% set ns.start, ns.mode, ns.lo, ns.hi = r.start, r.mode, r.price, r.price %}{% endif %}
+      {% set ns.n, ns.lo, ns.hi, ns.pv, ns.load, ns.soc = ns.n + 1, [ns.lo, r.price] | min, [ns.hi, r.price] | max, ns.pv + r.pv, ns.load + r.load, r.soc %}
       {% if loop.last %}
-      {% set ns.rows = ns.rows + [[ns.start, none, ns.mode, ns.price / ns.n, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
+      {% set ns.rows = ns.rows + [[ns.start, none, ns.mode, ns.lo, ns.hi, ns.pv / ns.n, ns.load / ns.n, ns.soc]] %}
       {% endif %}
       {% endfor %}
       | Zeit | Modus | €/kWh | PV kW | Last kW | SoC % |
       |:--|:--|--:|--:|--:|--:|
       {% for b in ns.rows -%}
-      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ (as_datetime(b[1]).strftime('%a %H:%M') if as_datetime(b[1]).date() != as_datetime(b[0]).date() else as_datetime(b[1]).strftime('%H:%M')) if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.2f' | format(b[3]) }} | {{ '%.1f' | format(b[4]) }} | {{ '%.1f' | format(b[5]) }} | {{ '%.0f' | format(b[6]) }} |
+      | {{ as_datetime(b[0]).strftime('%a %H:%M') }}–{{ (as_datetime(b[1]).strftime('%a %H:%M') if as_datetime(b[1]).date() != as_datetime(b[0]).date() else as_datetime(b[1]).strftime('%H:%M')) if b[1] else 'Ende' }} | {{ icon[b[2]] }} | {{ '%.2f' | format(b[3]) if '%.2f' | format(b[3]) == '%.2f' | format(b[4]) else '%.2f–%.2f' | format(b[3], b[4]) }} | {{ '%.1f' | format(b[5]) }} | {{ '%.1f' | format(b[6]) }} | {{ '%.0f' | format(b[7]) }} |
       {% endfor %}

@@ -305,7 +305,7 @@ The register list marks every RW parameter with "do not write cyclically";
 * F7.2 The `plan` attribute is not written to the recorder database.
 * F7.3 `dashboard/smartcharge.yaml`, built-in cards only: status, 24 h
   values, savings of both strategies, limits, and a Markdown table of the
-  plan with one row per block of equal mode (time, mode, average price, PV
+  plan with one row per block of equal mode (time, mode, price range, average PV
   and load, SoC at the end). No chart: apexcharts-card is archived (Dec
   2026).
 
